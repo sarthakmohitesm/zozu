@@ -13,8 +13,10 @@ interface HeaderProps {
 
 export default function Header({ onOpenMobileMenu }: HeaderProps) {
   const {
+    products,
     totalItems,
     wishlist,
+    setShowWishlistOnly,
     setIsCartOpen,
     setIsMobileMenuOpen,
     searchQuery,
@@ -120,7 +122,7 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
 
   const query = searchQuery.trim().toLowerCase();
   const suggestedProducts = query
-    ? POPULAR_PRODUCTS.filter(
+    ? products.filter(
         (prod) =>
           prod.name.toLowerCase().includes(query) ||
           prod.brand.toLowerCase().includes(query) ||
@@ -602,8 +604,13 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
                 <Search className="w-5 h-5" />
               </button>
 
-              <a
-                href="#popular"
+              <button
+                type="button"
+                onClick={() => {
+                  setShowWishlistOnly(true);
+                  const el = document.getElementById('popular');
+                  if (el) el.scrollIntoView({ behavior: 'smooth' });
+                }}
                 className="hidden sm:flex relative p-2.5 text-gray-600 hover:text-rose-500 rounded-full hover:bg-rose-50 transition"
                 aria-label="Wishlist"
               >
@@ -613,7 +620,7 @@ export default function Header({ onOpenMobileMenu }: HeaderProps) {
                     {wishlist.length}
                   </span>
                 )}
-              </a>
+              </button>
 
               <button
                 type="button"

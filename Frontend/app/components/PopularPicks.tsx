@@ -1,15 +1,31 @@
 'use client';
 
 import React from 'react';
-import { Heart, Star, ShoppingBag, ArrowRight, Sparkles, Zap } from 'lucide-react';
-import { POPULAR_PRODUCTS } from '../data/products';
+import { Heart, Star, ShoppingBag, ArrowRight, Sparkles, Zap, PackageOpen } from 'lucide-react';
+import { Product } from '../types';
 import { useCart } from '../context/CartContext';
 import { SleepingBearCloud, DoodleHeart } from './Icons';
 
 export default function PopularPicks() {
-  const { addToCart, openDirectBuy, toggleWishlist, isWishlisted, selectedCategory, searchQuery, setSelectedCategory, setSearchQuery } = useCart();
+  const {
+    products,
+    wishlist,
+    addToCart,
+    openDirectBuy,
+    toggleWishlist,
+    isWishlisted,
+    selectedCategory,
+    searchQuery,
+    setSelectedCategory,
+    setSearchQuery,
+    showWishlistOnly,
+    setShowWishlistOnly,
+  } = useCart();
 
-  const filteredProducts = POPULAR_PRODUCTS.filter((prod) => {
+  const filteredProducts = products.filter((prod) => {
+    if (showWishlistOnly) {
+      return wishlist.includes(prod.id);
+    }
     const matchesCat = !selectedCategory || prod.category === selectedCategory;
     const matchesSearch =
       !searchQuery ||
@@ -26,7 +42,11 @@ export default function PopularPicks() {
         <div>
           <div className="flex items-center gap-2">
             <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">
-              {searchQuery ? (
+              {showWishlistOnly ? (
+                <span className="flex items-center gap-2">
+                  My Wishlist <span className="text-rose-500 font-bold">({wishlist.length})</span>
+                </span>
+              ) : searchQuery ? (
                 <span>Search Results for <span className="text-rose-500">"{searchQuery}"</span></span>
               ) : selectedCategory ? (
                 <span>Filtered Products</span>
@@ -37,23 +57,26 @@ export default function PopularPicks() {
             <DoodleHeart className="w-5 h-5 sm:w-6 sm:h-6 text-rose-500" />
           </div>
           <p className="text-xs sm:text-sm text-gray-500 mt-1">
-            {searchQuery
+            {showWishlistOnly
+              ? 'Your favorite baby cosmetics saved in your MongoDB database.'
+              : searchQuery
               ? `Found ${filteredProducts.length} baby care ${filteredProducts.length === 1 ? 'item' : 'items'}`
               : 'Loved by parents, trusted for babies.'}
           </p>
         </div>
 
         <div>
-          {searchQuery || selectedCategory ? (
+          {showWishlistOnly || searchQuery || selectedCategory ? (
             <button
               type="button"
               onClick={() => {
+                setShowWishlistOnly(false);
                 setSelectedCategory(null);
                 setSearchQuery('');
               }}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-rose-300 text-rose-600 hover:bg-rose-50 text-xs sm:text-sm font-semibold transition group"
             >
-              <span>Show All</span>
+              <span>Show All Products</span>
             </button>
           ) : (
             <a
@@ -61,24 +84,36 @@ export default function PopularPicks() {
               className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full border border-rose-300 hover:border-rose-400 text-rose-600 hover:bg-rose-50 text-xs sm:text-sm font-bold transition group"
             >
               <span>View All Products</span>
-              <ArrowRight className="w-3.5 h-3.5 transition transform group-hover:translate-x-1" />
+              <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition" />
             </a>
           )}
         </div>
       </div>
 
-      {/* When no products match search */}
+      {/* When no products match search or empty wishlist */}
       {filteredProducts.length === 0 ? (
         <div className="bg-white rounded-3xl p-10 text-center border border-rose-100 max-w-lg mx-auto shadow-sm my-6">
           <div className="w-16 h-16 rounded-full bg-rose-50 text-rose-400 mx-auto flex items-center justify-center text-2xl mb-3">
-            🔍
+            {showWishlistOnly ? '💖' : '🔍'}
           </div>
           <h3 className="font-extrabold text-gray-800 text-base mb-1">
-            No products found matching "{searchQuery}"
+            {showWishlistOnly
+              ? 'Your Wishlist is Empty'
+              : `No products found matching "${searchQuery}"`}
           </h3>
           <p className="text-xs text-gray-500 mb-4">
-            Try searching for "lotion", "sunscreen", "shampoo", or "wash"
+            {showWishlistOnly
+              ? 'Click the heart icon on any baby product to save it to your wishlist database!'
+              : 'Try searching for "lotion", "sunscreen", "shampoo", or "wash"'}
           </p>
+          {showWishlistOnly && (
+            <button
+              onClick={() => setShowWishlistOnly(false)}
+              className="px-5 py-2 rounded-full bg-rose-500 text-white text-xs font-bold hover:bg-rose-600 transition shadow-sm"
+            >
+              Browse All Products
+            </button>
+          )}
         </div>
       ) : (
         /* Main Grid: Products + Side Feature Card */

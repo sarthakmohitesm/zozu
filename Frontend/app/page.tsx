@@ -4,6 +4,7 @@ import Categories from "./components/Categories";
 import PopularPicks from "./components/PopularPicks";
 import PromoBanner from "./components/PromoBanner";
 import WhyChooseUs from "./components/WhyChooseUs";
+import Testimonials from "./components/Testimonials";
 import Newsletter from "./components/Newsletter";
 import Footer from "./components/Footer";
 import CartDrawer from "./components/CartDrawer";
@@ -34,7 +35,10 @@ export default function Home() {
         {/* 5. Why Choose BabyGlow: 4 Feature cards + Smiling baby photo card */}
         <WhyChooseUs />
 
-        {/* 6. Stay Updated Newsletter with paper airplane doodle & peeking mascot */}
+        {/* 6. What Our Parents Say - Testimonials */}
+        <Testimonials />
+
+        {/* 7. Stay Updated Newsletter with paper airplane doodle & peeking mascot */}
         <Newsletter />
       </main>
 

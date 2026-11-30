@@ -5,7 +5,7 @@ import { Home, Grid, Heart, ShoppingBag, Sparkles } from "lucide-react";
 import { useCart } from "../context/CartContext";
 
 export default function MobileBottomNav() {
-  const { cartCount, wishlist, setIsCartOpen, setSelectedCategory } = useCart();
+  const { cartCount, wishlist, setIsCartOpen, setSelectedCategory, setShowWishlistOnly } = useCart();
 
   const scrollToCategories = () => {
     setSelectedCategory(null);
@@ -68,7 +68,10 @@ export default function MobileBottomNav() {
 
         {/* Wishlist */}
         <button
-          onClick={scrollToPopular}
+          onClick={() => {
+            setShowWishlistOnly(true);
+            scrollToPopular();
+          }}
           className="relative flex flex-col items-center gap-0.5 text-stone-600 hover:text-rose-500 py-1 px-2.5 transition"
         >
           <Heart className="w-4 h-4" />

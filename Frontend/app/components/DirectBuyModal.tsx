@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { useCart } from '../context/CartContext';
+import { useCreateOrderMutation } from '../hooks/useStoreQueries';
 import {
   X,
   ShieldCheck,
@@ -36,6 +37,7 @@ export default function DirectBuyModal() {
   const [pinCode, setPinCode] = useState('');
 
   // Order Placement State
+  const createOrderMutation = useCreateOrderMutation();
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isOrderPlaced, setIsOrderPlaced] = useState(false);
   const [orderId, setOrderId] = useState('');
@@ -108,11 +110,7 @@ Hello! I would like to place this order. Please share your payment details with 
     };
 
     try {
-      await fetch('http://localhost:5000/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(orderPayload),
-      });
+      await createOrderMutation.mutateAsync(orderPayload);
     } catch {
       // Ignored for offline fallback
     }

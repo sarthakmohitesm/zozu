@@ -1,8 +1,13 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 import { Product, CartItem } from '../types';
 import { POPULAR_PRODUCTS } from '../data/products';
+import {
+  useProductsQuery,
+  useWishlistQuery,
+  useToggleWishlistMutation,
+} from '../hooks/useStoreQueries';
 
 interface CartContextType {
   products: Product[];
@@ -21,7 +26,7 @@ interface CartContextType {
   setIsCartOpen: (open: boolean) => void;
   isMobileMenuOpen: boolean;
   setIsMobileMenuOpen: (open: boolean) => void;
-  
+
   // Wishlist
   wishlist: string[];
   toggleWishlist: (productId: string) => void;
@@ -52,11 +57,19 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const [products, setProducts] = useState<Product[]>(POPULAR_PRODUCTS);
+  const { data: queriedProducts, refetch: refetchProducts } = useProductsQuery();
+  const { data: queriedWishlist } = useWishlistQuery();
+  const toggleWishlistMutation = useToggleWishlistMutation();
+
+  const products =
+    queriedProducts && queriedProducts.length > 0 ? queriedProducts : POPULAR_PRODUCTS;
+  const wishlist = queriedWishlist
+    ? queriedWishlist.map((item) => item.productId)
+    : ['prod-1'];
+
   const [cart, setCart] = useState<CartItem[]>([]);
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [wishlist, setWishlist] = useState<string[]>(['prod-1']);
   const [showWishlistOnly, setShowWishlistOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
@@ -67,40 +80,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [checkoutItems, setCheckoutItems] = useState<CartItem[]>([]);
   const [isDirectSingleBuy, setIsDirectSingleBuy] = useState(false);
 
-  // Fetch products from MongoDB Compass
   const refreshProducts = async () => {
-    try {
-      const res = await fetch('http://localhost:5000/api/products');
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data) && data.length > 0) {
-          setProducts(data);
-        }
-      }
-    } catch {
-      // Graceful fallback to static products
-    }
+    await refetchProducts();
   };
-
-  // Fetch wishlist from MongoDB Compass
-  const refreshWishlist = async () => {
-    try {
-      const res = await fetch('http://localhost:5000/api/wishlist');
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          setWishlist(data.map((item: any) => item.productId));
-        }
-      }
-    } catch {
-      // Graceful fallback
-    }
-  };
-
-  useEffect(() => {
-    refreshProducts();
-    refreshWishlist();
-  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -182,38 +164,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const prod = products.find((p) => p.id === productId);
     const exists = wishlist.includes(productId);
 
-    // Optimistic UI update
-    setWishlist((prev) =>
-      exists ? prev.filter((id) => id !== productId) : [...prev, productId]
-    );
-
     if (exists) {
       showToast('Removed from Wishlist ♡');
     } else {
       showToast('Added to Wishlist in Database! 💕');
     }
 
-    // Persist to MongoDB Compass in backend
-    fetch('http://localhost:5000/api/wishlist/toggle', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        productId,
-        name: prod?.name,
-        brand: prod?.brand,
-        price: prod?.price,
-        image: prod?.image,
-      }),
-    })
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.items && Array.isArray(data.items)) {
-          setWishlist(data.items.map((i: any) => i.productId));
-        }
-      })
-      .catch((err) => {
-        console.error('Wishlist sync to MongoDB error:', err);
-      });
+    toggleWishlistMutation.mutate({
+      productId,
+      name: prod?.name,
+      brand: prod?.brand,
+      price: prod?.price,
+      image: prod?.image,
+    });
   };
 
   const isWishlisted = (productId: string) => wishlist.includes(productId);
@@ -282,4 +245,3 @@ export function useCart() {
   }
   return context;
 }
-

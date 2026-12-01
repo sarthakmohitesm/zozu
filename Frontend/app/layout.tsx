@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { CartProvider } from "./context/CartContext";
+import QueryProvider from "./providers/QueryProvider";
 
 const plusJakartaSans = Plus_Jakarta_Sans({
   variable: "--font-plus-jakarta-sans",
@@ -44,7 +45,9 @@ export default function RootLayout({
         className="min-h-full flex flex-col font-sans bg-[#fffafa] text-stone-800 antialiased selection:bg-rose-100 selection:text-rose-900"
         suppressHydrationWarning
       >
-        <CartProvider>{children}</CartProvider>
+        <QueryProvider>
+          <CartProvider>{children}</CartProvider>
+        </QueryProvider>
       </body>
     </html>
   );

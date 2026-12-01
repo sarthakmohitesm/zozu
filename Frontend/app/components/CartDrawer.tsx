@@ -208,7 +208,7 @@ export default function CartDrawer() {
 
               <div className="flex items-center justify-center gap-2 text-[10px] text-stone-500">
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-                <span>100% Secure Checkout • Cash on Delivery / UPI Available</span>
+                <span>100% Genuine Baby Cosmetics • Direct WhatsApp Confirmation</span>
               </div>
             </div>
           )}

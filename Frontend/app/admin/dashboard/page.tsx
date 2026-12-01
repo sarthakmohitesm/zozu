@@ -1,7 +1,19 @@
 'use client';
 
-import React, { useEffect, useState, useTransition } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { AdminOrder, AdminProduct, ApiError } from '../../lib/api';
+import {
+  useAdminProductsQuery,
+  useAdminOrdersQuery,
+  useCreateProductMutation,
+  useUpdateProductMutation,
+  useDeleteProductMutation,
+  useUploadImageMutation,
+  useUpdateOrderStatusMutation,
+  useDispatchOrderMutation,
+  useDeleteOrderMutation,
+} from '../../hooks/useStoreQueries';
 import {
   Plus,
   Pencil,
@@ -32,51 +44,6 @@ import {
   MessageCircle,
 } from 'lucide-react';
 
-interface AdminOrder {
-  _id: string;
-  orderId: string;
-  customer: {
-    fullName: string;
-    phone: string;
-    address: string;
-    city: string;
-    pinCode: string;
-  };
-  items: {
-    productId?: string;
-    name: string;
-    brand?: string;
-    price: number;
-    quantity: number;
-    image?: string;
-  }[];
-  subtotal: number;
-  shippingFee: number;
-  totalAmount: number;
-  paymentMethod: string;
-  status: 'Payment Pending' | 'Pending' | 'Processing' | 'Dispatched' | 'Delivered' | 'Cancelled';
-  trackingId?: string;
-  courierName?: string;
-  createdAt: string;
-}
-
-interface AdminProduct {
-  _id: string;
-  productId: string;
-  name: string;
-  brand: string;
-  category: string;
-  price: number;
-  originalPrice?: number;
-  discount?: string;
-  rating: number;
-  reviewsCount: string;
-  image: string;
-  badge?: string;
-  tagline?: string;
-  inStock: boolean;
-}
-
 const CATEGORIES = [
   { id: 'skincare', label: 'Skincare & Lotions' },
   { id: 'shampoos', label: 'Shampoos & Washes' },
@@ -88,8 +55,44 @@ const CATEGORIES = [
 
 export default function AdminDashboardPage() {
   const router = useRouter();
-  const [products, setProducts] = useState<AdminProduct[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [hasToken, setHasToken] = useState(false);
+
+  useEffect(() => {
+    const token = localStorage.getItem('admin_token');
+    if (!token) {
+      router.push('/admin/login');
+    } else {
+      setHasToken(true);
+    }
+  }, [router]);
+
+  const {
+    data: products = [],
+    isLoading: loading,
+    error: productsError,
+  } = useAdminProductsQuery(hasToken);
+
+  const {
+    data: orders = [],
+    isLoading: ordersLoading,
+    refetch: fetchOrders,
+  } = useAdminOrdersQuery(hasToken);
+
+  const createProductMutation = useCreateProductMutation();
+  const updateProductMutation = useUpdateProductMutation();
+  const deleteProductMutation = useDeleteProductMutation();
+  const uploadImageMutation = useUploadImageMutation();
+  const updateOrderStatusMutation = useUpdateOrderStatusMutation();
+  const dispatchOrderMutation = useDispatchOrderMutation();
+  const deleteOrderMutation = useDeleteOrderMutation();
+
+  useEffect(() => {
+    if (productsError instanceof ApiError && productsError.status === 401) {
+      localStorage.removeItem('admin_token');
+      router.push('/admin/login');
+    }
+  }, [productsError, router]);
+
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -97,7 +100,6 @@ export default function AdminDashboardPage() {
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<AdminProduct | null>(null);
-  const [isPending, startTransition] = useTransition();
 
   // Form State
   const [formData, setFormData] = useState({
@@ -115,148 +117,46 @@ export default function AdminDashboardPage() {
     inStock: true,
   });
 
-  const [uploadingImage, setUploadingImage] = useState(false);
+  const uploadingImage = uploadImageMutation.isPending;
   const [imageTab, setImageTab] = useState<'upload' | 'url'>('upload');
-
-  const getAuthToken = () => {
-    return localStorage.getItem('admin_token');
-  };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    const token = getAuthToken();
-    if (!token) {
-      router.push('/admin/login');
-      return;
-    }
-
-    const uploadData = new FormData();
-    uploadData.append('image', file);
-
     try {
-      setUploadingImage(true);
-      const res = await fetch('http://localhost:5000/api/admin/upload', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-        body: uploadData,
-      });
-
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Failed to upload image');
-
+      const data = await uploadImageMutation.mutateAsync(file);
       setFormData((prev) => ({ ...prev, image: data.imageUrl }));
       setFeedback({ type: 'success', message: 'Image uploaded successfully!' });
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Image upload error' });
-    } finally {
-      setUploadingImage(false);
-    }
-  };
-
-  const fetchProducts = async () => {
-    const token = getAuthToken();
-    if (!token) {
-      router.push('/admin/login');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const res = await fetch('http://localhost:5000/api/admin/products', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (res.status === 401) {
-        localStorage.removeItem('admin_token');
-        router.push('/admin/login');
-        return;
-      }
-
-      if (!res.ok) throw new Error('Failed to fetch products');
-
-      const data = await res.json();
-      setProducts(data);
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Error loading products' });
-    } finally {
-      setLoading(false);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Image upload error';
+      setFeedback({ type: 'error', message });
     }
   };
 
   // Orders Management State
   const [activeTab, setActiveTab] = useState<'products' | 'orders'>('products');
-  const [orders, setOrders] = useState<AdminOrder[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(false);
   const [orderSearch, setOrderSearch] = useState('');
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
 
-  const fetchOrders = async () => {
-    const token = getAuthToken();
-    if (!token) return;
-
-    try {
-      setOrdersLoading(true);
-      const res = await fetch('http://localhost:5000/api/admin/orders', {
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setOrders(data);
-      }
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Error loading orders' });
-    } finally {
-      setOrdersLoading(false);
-    }
-  };
-
   const updateOrderStatus = async (id: string, status: string) => {
-    const token = getAuthToken();
     try {
-      const res = await fetch(`http://localhost:5000/api/admin/orders/${id}/status`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({ status }),
-      });
-
-      if (!res.ok) throw new Error('Failed to update order status');
-
+      await updateOrderStatusMutation.mutateAsync({ id, status });
       setFeedback({ type: 'success', message: `Order status updated to "${status}"!` });
-      fetchOrders();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Status update failed' });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Status update failed';
+      setFeedback({ type: 'error', message });
     }
   };
 
   const handleDeleteOrder = async (id: string, orderId: string) => {
     if (!confirm(`Are you sure you want to delete order ${orderId}?`)) return;
-    const token = getAuthToken();
     try {
-      const res = await fetch(`http://localhost:5000/api/admin/orders/${id}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!res.ok) throw new Error('Failed to delete order');
-
+      await deleteOrderMutation.mutateAsync(id);
       setFeedback({ type: 'success', message: `Order ${orderId} removed successfully!` });
-      fetchOrders();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Error deleting order' });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Error deleting order';
+      setFeedback({ type: 'error', message });
     }
   };
 
@@ -267,22 +167,13 @@ export default function AdminDashboardPage() {
   const handleDispatchSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!dispatchModalOrder) return;
-    const token = getAuthToken();
 
     try {
-      const res = await fetch(`http://localhost:5000/api/admin/orders/${dispatchModalOrder._id}/dispatch`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`,
-        },
-        body: JSON.stringify({
-          trackingId: trackingIdInput.trim(),
-          courierName: courierNameInput.trim(),
-        }),
+      await dispatchOrderMutation.mutateAsync({
+        id: dispatchModalOrder._id,
+        trackingId: trackingIdInput.trim(),
+        courierName: courierNameInput.trim(),
       });
-
-      if (!res.ok) throw new Error('Failed to update tracking');
 
       // Compose WhatsApp tracking message to customer
       const cleanPhone = dispatchModalOrder.customer.phone.replace(/[^0-9]/g, '');
@@ -305,16 +196,11 @@ Thank you for shopping with BabyGlow! If you have any questions, feel free to re
       });
       setDispatchModalOrder(null);
       setTrackingIdInput('');
-      fetchOrders();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Dispatch update failed' });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Dispatch update failed';
+      setFeedback({ type: 'error', message });
     }
   };
-
-  useEffect(() => {
-    fetchProducts();
-    fetchOrders();
-  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem('admin_token');
@@ -362,27 +248,17 @@ Thank you for shopping with BabyGlow! If you have any questions, feel free to re
   const handleDeleteProduct = async (id: string, name: string) => {
     if (!confirm(`Are you sure you want to delete "${name}"?`)) return;
 
-    const token = getAuthToken();
     try {
-      const res = await fetch(`http://localhost:5000/api/admin/products/${id}`, {
-        method: 'DELETE',
-        headers: {
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (!res.ok) throw new Error('Failed to delete product');
-
+      await deleteProductMutation.mutateAsync(id);
       setFeedback({ type: 'success', message: `"${name}" removed successfully!` });
-      fetchProducts();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Error deleting product' });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Error deleting product';
+      setFeedback({ type: 'error', message });
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const token = getAuthToken();
 
     if (!formData.image.trim()) {
       setFeedback({ type: 'error', message: 'Please upload an image file or provide an image URL.' });
@@ -405,30 +281,10 @@ Thank you for shopping with BabyGlow! If you have any questions, feel free to re
     };
 
     try {
-      let res;
       if (editingProduct) {
-        res = await fetch(`http://localhost:5000/api/admin/products/${editingProduct._id}`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
-        });
+        await updateProductMutation.mutateAsync({ id: editingProduct._id, payload });
       } else {
-        res = await fetch('http://localhost:5000/api/admin/products', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`,
-          },
-          body: JSON.stringify(payload),
-        });
-      }
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.error || 'Failed to save product');
+        await createProductMutation.mutateAsync(payload);
       }
 
       setIsModalOpen(false);
@@ -436,9 +292,9 @@ Thank you for shopping with BabyGlow! If you have any questions, feel free to re
         type: 'success',
         message: editingProduct ? 'Product updated successfully!' : 'New product added successfully!',
       });
-      fetchProducts();
-    } catch (err: any) {
-      setFeedback({ type: 'error', message: err.message || 'Error saving product' });
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Error saving product';
+      setFeedback({ type: 'error', message });
     }
   };
 
@@ -754,7 +610,7 @@ Thank you for shopping with BabyGlow! If you have any questions, feel free to re
               </div>
 
               <button
-                onClick={fetchOrders}
+                onClick={() => fetchOrders()}
                 className="inline-flex items-center gap-2 bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs px-3.5 py-2 rounded-xl shadow-2xs transition"
               >
                 <RotateCcw className="w-3.5 h-3.5" />

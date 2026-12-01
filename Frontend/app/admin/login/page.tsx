@@ -3,41 +3,28 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Eye, EyeOff, Lock, User, ShieldCheck } from 'lucide-react';
+import { useAdminLoginMutation } from '../../hooks/useStoreQueries';
 
 export default function AdminLoginPage() {
   const router = useRouter();
+  const loginMutation = useAdminLoginMutation();
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const loading = loginMutation.isPending;
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setLoading(true);
 
     try {
-      const res = await fetch('http://localhost:5000/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      });
-
-      const data = await res.json();
-
-      if (!res.ok) {
-        setError(data.error || 'Login failed');
-        setLoading(false);
-        return;
-      }
-
-      // Store token
+      const data = await loginMutation.mutateAsync({ username, password });
       localStorage.setItem('admin_token', data.token);
       router.push('/admin/dashboard');
-    } catch {
-      setError('Cannot connect to server. Make sure the backend is running.');
-      setLoading(false);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Login failed';
+      setError(message);
     }
   };
 
